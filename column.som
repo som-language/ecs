@@ -1,0 +1,228 @@
+// What a world holds of one component type: a sparse set, which finds an entity's value with one lookup and keeps the values together.
+
+/// The values of the entities that have one component type, without the type: what a `World` keeps each column as, and how it asks of one.
+mod trait Storage {
+    /// The name of the component type, as the program writes it.
+    pub fn name(&self) -> string
+    /// The name of the picture the component type has, "" for none.
+    pub fn icon(&self) -> string
+    /// Whether `e` has one.
+    pub fn has(&self, e: Entity) -> bool
+    /// Takes `e`'s value away, if it has one, and drops it, noting it was taken away at `stamp` (`removed`).
+    pub fn remove(&mut self, e: Entity, stamp: u64)
+    /// The entities that have one.
+    pub fn entities(&self) -> List<Entity>
+    /// Shows `e`'s value, if it has one, to `visitor`.
+    pub fn inspect(&mut self, e: Entity, visitor: &mut any Visitor)
+    /// Says `e`'s value, if it has one, was written at `stamp`: a world's count of its writes (`World::clock`).
+    pub fn mark(&mut self, e: Entity, stamp: u64)
+    /// The entities whose value was written after `since`, a count the world gave (`World::clock`).
+    pub fn changed(&self, since: u64) -> List<Entity>
+    /// The entities that got a value after `since`, where they had none: not those whose value was only written again.
+    pub fn added(&self, since: u64) -> List<Entity>
+    /// The entities whose value was taken away after `since` (by `World::remove`, or as they were despawned), once for each time.
+    pub fn removed(&self, since: u64) -> List<Entity>
+}
+
+/// Whose a value in a column is, and when it was written and when it came: kept together, so taking a value away moves one of these and the value.
+@Copy
+struct Row {
+    entity: Entity,
+    /// When the value was last written: the world's count of its writes then.
+    stamp: u64,
+    /// When the value came, where its entity had none: a value written again keeps it.
+    added: u64,
+}
+
+/// A sparse set: `sparse[number]` is where an entity's value is in `values`, which are together, with `rows` saying whose each is.
+mod struct Column<T> {
+    sparse: List<i32>,
+    rows: List<Row>,
+    values: List<T>,
+    /// Who had a value taken away, and when, in the order it happened: what `removed` is asked of.
+    gone: List<Entity>,
+    gone_at: List<u64>,
+    /// The values lent out (`World::take`) and when each had come, which it keeps when it is put back (`World::put`): a value lent is neither taken away nor added.
+    lent: List<Entity>,
+    lent_added: List<u64>,
+}
+
+impl<T> Column<T> {
+    mod fn empty() -> Column<T> = Column { sparse: List::empty(), rows: List::empty(), values: List::empty(), gone: List::empty(), gone_at: List::empty(), lent: List::empty(), lent_added: List::empty() };
+
+    /// Where `e`'s value is in `values`, if it has one: its number leads there, and the entity there is this one and not an earlier one of the number.
+    mod fn slot(&self, e: Entity) -> usize? {
+        let at = self.sparse.get(e.index as usize) else return none
+        if *at < 0 { return none }
+        let row = self.rows.get(*at as usize) else return none
+        if row.entity != e { return none }
+        *at as usize
+    }
+
+    mod fn get(&self, e: Entity) -> &T? {
+        let slot = self.slot(e) else return none
+        self.values.get(slot)
+    }
+
+    mod fn get_mut(&mut self, e: Entity) -> &mut T? {
+        let slot = self.slot(e) else return none
+        self.values.get_mut(slot)
+    }
+
+    /// The entity at `slot` in `values`, and its value: what a query goes through.
+    mod fn at(&self, slot: usize) -> (Entity, &T)? {
+        let row = self.rows.get(slot)?
+        let value = self.values.get(slot)?
+        (row.entity, value)
+    }
+
+    /// The first slot from `from` whose entity `other` has a value of too, if there is one.
+    mod fn next_shared<U>(&self, from: usize, other: &Column<U>) -> usize? {
+        for slot in from..self.rows.len {
+            let row = self.rows.get(slot)?
+            if other.slot(row.entity) { return slot }
+        }
+        none
+    }
+
+    /// `at`, with the value to change, which says it was written at `stamp`.
+    mod fn at_marked(&mut self, slot: usize, stamp: u64) -> (Entity, &mut T)? {
+        let row = self.rows.get_mut(slot)?
+        row.stamp = stamp
+        let e = row.entity
+        let value = self.values.get_mut(slot)?
+        (e, value)
+    }
+
+    /// `get_mut`, which says the value was written at `stamp`.
+    mod fn get_marked(&mut self, e: Entity, stamp: u64) -> &mut T? {
+        let slot = self.slot(e) else return none
+        let row = self.rows.get_mut(slot)?
+        row.stamp = stamp
+        self.values.get_mut(slot)
+    }
+
+    /// `e`'s value is `value`, written at `stamp`: in place of the one it had, or a new one, which came then too (or when it first came, if it was lent: `put_back`).
+    mod fn insert(&mut self, e: Entity, value: T, stamp: u64) {
+        let came = self.came_back(e)
+
+        let found = self.slot(e)
+        if found {
+            let place = self.values.get_mut(found) else return
+            *place = value
+            let row = self.rows.get_mut(found) else return
+            row.stamp = stamp
+            return
+        }
+        while self.sparse.len <= e.index as usize { self.sparse.push(-1) }
+        let slot = self.sparse.get_mut(e.index as usize) else return
+        *slot = self.rows.len as i32
+        self.rows.push(Row { entity: e, stamp, added: if came { came } else { stamp } })
+        self.values.push(value)
+    }
+
+    /// When `e`'s value, lent out (`lend`), first came, none if it isn't lent; and it is lent no more.
+    fn came_back(&mut self, e: Entity) -> u64? {
+        for i in 0..self.lent.len {
+            let who = *(self.lent.get(i) else break)
+            if who != e { continue }
+            let came = *(self.lent_added.get(i) else break)
+            let last = self.lent.len - 1
+            if i >= self.lent_added.len || last >= self.lent_added.len { break }
+            self.lent.swap(i, last)
+            self.lent_added.swap(i, last)
+            let dropped = self.lent.pop()
+            let dropped_at = self.lent_added.pop()
+            return came
+        }
+        none
+    }
+
+    /// Takes `e`'s value out and gives it, noting it was taken away at `stamp` (`removed`).
+    mod fn take_away(&mut self, e: Entity, stamp: u64) -> T? {
+        let value = self.take(e) else return none
+        self.gone.push(e)
+        self.gone_at.push(stamp)
+        value
+    }
+
+    /// Takes `e`'s value out and gives it, to be put back (`insert` of it again): not taken away, and when it comes back it is as old as it was.
+    mod fn lend(&mut self, e: Entity) -> T? {
+        let slot = self.slot(e) else return none
+        let came = (self.rows.get(slot) else return none).added
+        let value = self.take(e) else return none
+        self.lent.push(e)
+        self.lent_added.push(came)
+        value
+    }
+
+    /// Takes `e`'s value out and gives it: the last value takes its place, so the rest don't move.
+    mod fn take(&mut self, e: Entity) -> T? {
+        let slot = self.slot(e) else return none
+        let gone = self.sparse.get_mut(e.index as usize) else return none
+        *gone = -1
+        let row = self.rows.swap_remove(slot)
+        let value = self.values.swap_remove(slot)
+        // The entity that was last, if it wasn't `e`, is where `e` was.
+        let moved = self.rows.get(slot)
+        if moved {
+            let there = self.sparse.get_mut(moved.entity.index as usize) else return value
+            *there = slot as i32
+        }
+        value
+    }
+}
+
+impl<T: Inspect> Storage for Column<T> {
+    fn name(&self) -> string = mem::type_name<T>();
+
+    fn icon(&self) -> string = T::icon();
+
+    fn has(&self, e: Entity) -> bool {
+        let found = self.slot(e)
+        found != none
+    }
+
+    fn remove(&mut self, e: Entity, stamp: u64) {
+        let gone = self.take_away(e, stamp)
+    }
+
+    fn entities(&self) -> List<Entity> {
+        let mut out: List<Entity> = List::empty()
+        for row in &self.rows { out.push(row.entity) }
+        out
+    }
+
+    fn inspect(&mut self, e: Entity, visitor: &mut any Visitor) {
+        let value = self.get_mut(e) else return
+        value.inspect(visitor)
+    }
+
+    fn mark(&mut self, e: Entity, stamp: u64) {
+        let slot = self.slot(e) else return
+        let row = self.rows.get_mut(slot) else return
+        row.stamp = stamp
+    }
+
+    fn changed(&self, since: u64) -> List<Entity> {
+        let mut out: List<Entity> = List::empty()
+        for row in &self.rows { if row.stamp > since { out.push(row.entity) } }
+        out
+    }
+
+    fn added(&self, since: u64) -> List<Entity> {
+        let mut out: List<Entity> = List::empty()
+        for row in &self.rows { if row.added > since { out.push(row.entity) } }
+        out
+    }
+
+    fn removed(&self, since: u64) -> List<Entity> {
+        let mut out: List<Entity> = List::empty()
+        for i in 0..self.gone.len {
+            let at = self.gone_at.get(i) else continue
+            let who = self.gone.get(i) else continue
+            if *at > since { out.push(*who) }
+        }
+        out
+    }
+}
