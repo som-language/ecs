@@ -22,7 +22,7 @@ impl<T> Events<T> {
     pub fn send(&mut self, value: T) = .new.push(value)
 
     /// The number the next event sent will have: what a reader keeps after reading, to read from there next time.
-    pub fn total(&self) -> u64 = .first + .old.len as u64 + .new.len as u64
+    pub fn total(&self) -> u64 = .first + .old.len + .new.len
 
     /// The event numbered `number`, if it is still kept.
     pub fn at(&self, number: u64) -> &T? {
@@ -33,13 +33,13 @@ impl<T> Events<T> {
 
     /// The events numbered `since` and after, to read: a reader asks with the `total` it kept. Those already forgotten (`update`) are left out, so a reader asking from 0 gets all that are kept.
     pub fn read(&self, since: u64) -> Read<T> {
-        let from = if since < .first { .first } else { since }
+        let from = .first.max(since)
         Read { events: self, next: from }
     }
 
     /// Ends a frame: the events from before the last `update` are forgotten, and those sent since are the old ones now.
     pub fn update(&mut self) {
-        .first += .old.len as u64
+        .first += .old.len
         mem::swap(&mut .old, &mut .new)
         .new.clear()
     }
@@ -81,7 +81,7 @@ mod trait Bus {
 impl<T> Bus for Events<T> {
     fn name(&self) -> string = mem::type_name<T>()
     fn kept(&self) -> usize = .old.len + .new.len
-    fn end_frame(&mut self) = self.update()
+    fn end_frame(&mut self) = .update()
 }
 
 impl World {
@@ -128,7 +128,7 @@ impl World {
     /// Ends a frame of events: those from before the last call are forgotten, whatever their type. Call it once a frame, after every system that reads has run.
     pub fn update_events(&mut self) {
         for i in 0..self.buses.len {
-            let bus = .buses.get_mut(i) else continue
+            let bus = &mut .buses[i]
             bus.end_frame()
         }
     }
