@@ -1,4 +1,4 @@
-// `som run packages/ecs/bench -O3` times the ecs lib on the workloads of ecs_bench_suite: spawning,
+// `som run bench -O3` times the ecs lib on the workloads of ecs_bench_suite: spawning,
 // going through one and two columns, through many small ones, adding and taking a component
 // away, and looking components up; and each the same without an ecs, a list of structs with
 // their parts as fields. `bevy/` runs the same on bevy_ecs, to compare. Each is run a few

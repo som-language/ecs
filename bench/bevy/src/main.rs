@@ -1,4 +1,4 @@
-//! The workloads of `packages/ecs/bench/main.som`, on bevy_ecs: each run a few times, the fastest told.
+//! The workloads of `bench/main.som`, on bevy_ecs: each run a few times, the fastest told.
 #![allow(dead_code)]
 
 use bevy_ecs::prelude::*;
