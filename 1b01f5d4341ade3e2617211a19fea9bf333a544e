@@ -1,0 +1,200 @@
+version 0.1.0
+source choice.som dd01613b73223692
+source column.som 7a8f5172fb403b1f
+source ecs.som 7f64e74c5e2e97d8
+source events.som 7c614b94c016ff64
+source group.som a0bb36eaa0e83870
+source inspect.som 61ce3a8a49fd64e9
+source kinds.som b943ccebb0a34c1a
+source look.som 186d595f07264211
+source more.som 50a0a937e567f370
+source parts.som 8db2800d1cfd0be3
+source query.som 97682a1f90a4b322
+source tests.som 9c82c7a811809a03
+attribute Choice
+struct Entity { index: u32, generation: u32 }
+impl Copy for Entity
+impl Eq for Entity
+impl Entity {
+    fn nobody() -> Entity
+    prop is_nobody: bool
+}
+struct World { .. }
+impl World {
+    fn new() -> World
+    fn spawn(&mut self) -> Entity
+    fn alive(&self, e: Entity) -> bool
+    prop count: usize
+    fn all(&self) -> List<Entity>
+    fn despawn(&mut self, e: Entity)
+    fn add<T: Inspect>(&mut self, e: Entity, value: T)
+    fn get<T: Inspect>(&self, e: Entity) -> &T?
+    fn get_mut<T: Inspect>(&mut self, e: Entity) -> &mut T?
+    fn has<T: Inspect>(&self, e: Entity) -> bool
+    fn remove<T: Inspect>(&mut self, e: Entity) -> T?
+    fn take<T: Inspect>(&mut self, e: Entity) -> T?
+    fn put<T: Inspect>(&mut self, e: Entity, value: T)
+    fn with<T: Inspect>(&self) -> List<Entity>
+    fn clock(&self) -> u64
+    fn changed<T: Inspect>(&self, since: u64) -> List<Entity>
+    fn added<T: Inspect>(&self, since: u64) -> List<Entity>
+    fn removed<T: Inspect>(&self, since: u64) -> List<Entity>
+    fn with_both<A: Inspect, B: Inspect>(&self) -> List<Entity>
+    fn first<T: Inspect>(&self) -> Entity?
+    fn components_of(&self, e: Entity) -> List<string>
+    fn icon_of(&self, e: Entity) -> string
+    fn inspect(&mut self, e: Entity, visitor: &mut any Visitor)
+    fn set_parent(&mut self, child: Entity, parent: Entity)
+    fn parent_of(&self, e: Entity) -> Entity?
+    fn children(&self, e: Entity) -> List<Entity>
+    fn roots(&self) -> List<Entity>
+}
+struct Events<T> { .. }
+impl<T> Events<T> {
+    fn empty() -> Events<T>
+    fn send(&mut self, value: T)
+    fn total(&self) -> u64
+    fn at(&self, number: u64) -> &T?
+    fn read(&self, since: u64) -> Read<T>
+    fn update(&mut self)
+    fn clear(&mut self)
+}
+struct Read<T> { .. }
+impl<T> Iterator<Item = &T> for Read<T>
+impl World {
+    fn send<T>(&mut self, value: T)
+    fn events<T>(&self) -> &Events<T>?
+    fn events_now<T>(&self) -> u64
+    fn events_since<T>(&self, since: u64) -> Read<T>?
+    fn update_events(&mut self)
+}
+impl World {
+    fn group<A: Inspect, B: Inspect>(&mut self) -> !string
+}
+trait Visitor {
+    pub fn begin(&mut self, name: string, icon: string)
+    pub fn end(&mut self)
+    pub fn float(&mut self, name: string, value: &mut f32, look: &Look)
+    pub fn int(&mut self, name: string, value: &mut i32, look: &Look)
+    pub fn boolean(&mut self, name: string, value: &mut bool, look: &Look)
+    pub fn text(&mut self, name: string, value: &mut string, look: &Look)
+    pub fn label(&mut self, name: string, text: string, look: &Look)
+    pub fn vec2(&mut self, name: string, value: &mut Vector<2, f32>, look: &Look)
+    pub fn vec3(&mut self, name: string, value: &mut Vector<3, f32>, look: &Look)
+    pub fn vec4(&mut self, name: string, value: &mut Vector<4, f32>, look: &Look)
+    pub fn color(&mut self, name: string, value: &mut Color<Alpha::Opaque, ColorSpace::Screen>, look: &Look)
+    pub fn color_alpha(&mut self, name: string, value: &mut Color<Alpha::Translucent, ColorSpace::Screen>, look: &Look)
+    pub fn choice(&mut self, name: string, names: &List<string>, index: &mut usize, look: &Look)
+    pub fn action(&mut self, name: string, label: string) -> bool
+    pub fn rotation(&mut self, name: string, value: &mut Quat<f32>, look: &Look)
+    pub fn edited(&mut self) -> bool = …
+}
+any Visitor
+trait Field {
+    pub fn show(&mut self, name: string, look: &Look, v: &mut any Visitor)
+}
+any Field
+trait Inspect {
+    pub fn inspect(&mut self, v: &mut any Visitor)
+    pub fn icon() -> string = …
+}
+any Inspect
+attribute Inspect
+impl<T: Inspect> Field for T
+impl Field for f32
+impl Field for i32
+impl Field for u32
+impl Field for usize
+impl Field for bool
+impl Field for string
+impl Field for Vector<2, f32>
+impl Field for Vector<3, f32>
+impl Field for Vector<4, f32>
+impl Field for Color
+impl Field for Color<Translucent>
+impl Field for Quat
+impl Field for Entity
+impl Inspect for Transform
+struct Min { value: f32 }
+impl Min {
+    fn of(value: f32) -> Min
+}
+struct Max { value: f32 }
+impl Max {
+    fn of(value: f32) -> Max
+}
+struct Range { low: f32, high: f32 }
+impl Range {
+    fn of(range: Range<i32>) -> Range
+}
+struct Slider { low: f32, high: f32 }
+impl Slider {
+    fn of(low: f32, high: f32) -> Slider
+}
+struct Step { value: f32 }
+impl Step {
+    fn of(value: f32) -> Step
+}
+struct Suffix { text: string }
+impl Suffix {
+    fn of(text: string) -> Suffix
+}
+struct Tooltip { text: string }
+impl Tooltip {
+    fn of(text: string) -> Tooltip
+}
+struct Label { text: string }
+impl Label {
+    fn of(text: string) -> Label
+}
+struct Group { name: string }
+impl Group {
+    fn of(name: string) -> Group
+}
+struct Hidden
+impl Hidden {
+    fn of() -> Hidden
+}
+struct Readonly
+impl Readonly {
+    fn of() -> Readonly
+}
+struct Icon { name: string }
+impl Icon {
+    fn of(name: string) -> Icon
+}
+struct Look { min: f32?, max: f32?, slider: bool, step: f32?, suffix: string?, tooltip: string?, readonly: bool, label: string?, group: string? }
+impl Look {
+    fn plain() -> Look
+    fn of(min: Min?, max: Max?, range: Range?, slider: Slider?, step: Step?, suffix: Suffix?, tooltip: Tooltip?, readonly: Readonly?) -> Look
+    fn named(self, label: Label?, group: Group?) -> Look
+    fn title(&self, name: string) -> string
+    fn hides(hidden: Hidden?) -> bool
+    fn bounded(&self, value: f32) -> f32
+}
+fn humanize(name: string) -> string
+impl<T: Field + Default> Field for T?
+impl<T: Field + Default> Field for List<T>
+struct Name { text: string }
+impl Inspect for Name
+impl Name {
+    fn of(text: string) -> Name
+}
+struct Parent { entity: Entity }
+impl Inspect for Parent
+struct Query<T> { .. }
+impl<T> Iterator<Item = (Entity, &T)> for Query<T>
+struct QueryMut<T> { .. }
+impl<T> Iterator<Item = (Entity, &mut T)> for QueryMut<T>
+impl World {
+    fn query<T: Inspect>(&self) -> Query<T>
+    fn query_mut<T: Inspect>(&mut self) -> QueryMut<T>
+}
+struct QueryBoth<A, B> { .. }
+impl<A, B> Iterator<Item = (Entity, &A, &B)> for QueryBoth<A, B>
+struct QueryMutWith<A, B> { .. }
+impl<A, B> Iterator<Item = (Entity, &mut A, &B)> for QueryMutWith<A, B>
+impl World {
+    fn query_both<A: Inspect, B: Inspect>(&self) -> QueryBoth<A, B>
+    fn query_mut_with<A: Inspect, B: Inspect>(&mut self) -> QueryMutWith<A, B>
+}
