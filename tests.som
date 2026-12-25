@@ -556,7 +556,7 @@ fn a_field_of_the_type_color_is_shown_as_one_with_no_annotation() {
 enum Gait { Walk, Run, Fly }
 
 @Choice @Eq @Copy
-enum Grade { Low = 3, Medium = 7, High }
+enum Grade: i32 { Low = 3, Medium = 7, High }
 
 @Inspect
 struct Mover {
