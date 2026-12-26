@@ -349,7 +349,7 @@ impl Visitor for Looks {
 @Inspect
 @Icon("heart")
 struct Vitals {
-    @Range(0..100) @Suffix("hp")
+    @Range(0, 100) @Suffix("hp")
     current: i32
     @Min(1) @Max(500) @Tooltip("how much it can have")
     capacity: f32
@@ -377,7 +377,7 @@ fn looks_of(world: &mut World, e: Entity) -> List<string> {
 }
 
 @test
-fn a_field_is_shown_as_its_annotations_say() {
+fn a_field_is_shown_as_its_attributes_say() {
     let mut world = World::new()
     let e = world.spawn()
     world.add(e, Vitals { current: 5, capacity: 100.0, fraction: 0.5, ticks: 9, id: 3, plain: 1.0 })
@@ -402,15 +402,15 @@ fn a_hidden_field_is_not_shown() {
 fn icon_of<T: Inspect>() -> string = T::icon()
 
 @test
-fn a_type_has_the_icon_it_is_annotated_with() {
-    assert(icon_of<Vitals>() == "heart", "annotated")
+fn a_type_has_the_icon_above_it() {
+    assert(icon_of<Vitals>() == "heart", "the one above it")
     assert(icon_of<Untitled>() == "", "none")
     assert(icon_of<Transform>() == "move", "by hand")
 }
 
 @test
 fn bounds_clamp_a_number() {
-    let look = Look::of(Min::of(1.0), Max::of(5.0), none, none, none, none, none, none)
+    let look = Look::of(Min { value: 1.0 }, Max { value: 5.0 }, none, none, none, none, none, none)
     assert(look.bounded(0.0) == 1.0 && look.bounded(9.0) == 5.0 && look.bounded(3.0) == 3.0, "min and max")
     assert(Look::plain().bounded(123.0) == 123.0, "none")
 }
@@ -541,7 +541,7 @@ struct Paint {
 }
 
 @test
-fn a_field_of_the_type_color_is_shown_as_one_with_no_annotation() {
+fn a_field_of_the_type_color_is_shown_as_one_with_no_attribute() {
     let mut world = World::new()
     let e = world.spawn()
     world.add(e, Paint { wall: Color::ORANGE, glass: rgba(0.0, 0.25, 1.0, 0.5) })

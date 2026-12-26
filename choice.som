@@ -2,9 +2,10 @@
 // their order as they're written, and the `i`th is made by an `@for` over them among a `match`'s arms, so what's picked in the list is a variant of the enum, whichever
 // module it's in.
 
-pub attribute Choice
+@attribute(Enum)
+pub struct Choice {}
 
-@for T in @attribute(Choice) {
+@for T in @Choice {
     /// Its variants in a list to pick from, the one it is picked.
     impl Field for T {
         fn show(&mut self, name: string, look: &Look, v: &mut any Visitor) {

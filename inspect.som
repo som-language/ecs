@@ -1,8 +1,8 @@
 // Showing what a component has in it, without knowing what it is: a `Visitor` is what looks (a user interface that draws a row for each field and
 // writes what is typed back, a saver, a printer), a `Field` is a value that shows itself to one as a field of something, and `Inspect` is a struct showing each of its fields.
-// `@Inspect` above a struct writes `Inspect` for it, if each of its fields is a `Field`, and reads what the fields are annotated with (`look.som`) to say how each is shown.
+// `@Inspect` above a struct writes `Inspect` for it, if each of its fields is a `Field`, and reads the attributes above the fields (`look.som`) to say how each is shown.
 
-/// What looks at a component's fields. Each takes the field's name, a field that can be changed as it is, which the visitor changes if it's edited, and the `Look` its annotations
+/// What looks at a component's fields. Each takes the field's name, a field that can be changed as it is, which the visitor changes if it's edited, and the `Look` its attributes
 /// give it: how it's bounded, whether it's a slider, its unit, tooltip, whether it's read only.
 pub trait Visitor {
     /// A group of fields starts, a component or a struct in one, called `name` and with the picture `icon` (a component's `@Icon`, or "" for none): `end` is where it stops. Groups nest.
@@ -38,6 +38,7 @@ pub trait Field {
 }
 
 /// A struct that shows each of its fields to a visitor: the component a world holds. `@Inspect` above it writes this, when each field is a `Field`.
+@attribute(Struct | Enum)
 pub trait Inspect {
     pub fn inspect(&mut self, v: &mut any Visitor)
 
@@ -45,24 +46,22 @@ pub trait Inspect {
     pub fn icon() -> string = ""
 }
 
-pub attribute Inspect
-
-@for T in @attribute(Inspect) {
+@for T in @Inspect {
     impl Inspect for T where T: @fields Field {
         fn inspect(&mut self, v: &mut any Visitor) {
             @for f in T {
-                let hidden = Look::hides(@annotation(f, Hidden))
+                let hidden = Look::hides(@attribute(f, Hidden))
                 if !hidden {
                     let look = Look::of(
-                        @annotation(f, Min)
-                        @annotation(f, Max)
-                        @annotation(f, Range)
-                        @annotation(f, Slider)
-                        @annotation(f, Step)
-                        @annotation(f, Suffix)
-                        @annotation(f, Tooltip)
-                        @annotation(f, Readonly)
-                    ).named(@annotation(f, Label), @annotation(f, Group))
+                        @attribute(f, Min)
+                        @attribute(f, Max)
+                        @attribute(f, Range)
+                        @attribute(f, Slider)
+                        @attribute(f, Step)
+                        @attribute(f, Suffix)
+                        @attribute(f, Tooltip)
+                        @attribute(f, Readonly)
+                    ).named(@attribute(f, Label), @attribute(f, Group))
                     self.f.show(@name(f), &look, v)
                 }
             }
@@ -71,7 +70,7 @@ pub attribute Inspect
         fn icon() -> string {
             let mut name = string::from("")
             @for t in @itself(T) {
-                let icon: Icon? = @annotation(t, Icon)
+                let icon: Icon? = @attribute(t, Icon)
                 if icon { name = Share::share(&icon.name) }
             }
             name
