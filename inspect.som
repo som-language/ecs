@@ -47,7 +47,7 @@ pub trait Inspect {
 }
 
 @for T in @Inspect {
-    impl Inspect for T where T: @fields Field {
+    impl Inspect for T where T is @fields Field {
         fn inspect(&mut self, v: &mut any Visitor) {
             @for f in T {
                 let hidden = Look::hides(@attribute(f, Hidden))
@@ -79,7 +79,7 @@ pub trait Inspect {
 }
 
 /// A struct of fields that show themselves is a field: its fields in a group of its own.
-impl<T: Inspect> Field for T {
+impl Field for T where T is Inspect {
     fn show(&mut self, name: string, look: &Look, v: &mut any Visitor) {
         v.begin(name, "")
         .inspect(v)
@@ -131,7 +131,7 @@ impl Field for Vector<4, f32> {
     fn show(&mut self, name: string, look: &Look, v: &mut any Visitor) = v.vec4(name, self, look)
 }
 
-impl Field for Color {
+impl Field for Color<Opaque> {
     fn show(&mut self, name: string, look: &Look, v: &mut any Visitor) = v.color(name, self, look)
 }
 
@@ -139,7 +139,7 @@ impl Field for Color<Translucent> {
     fn show(&mut self, name: string, look: &Look, v: &mut any Visitor) = v.color_alpha(name, self, look)
 }
 
-impl Field for Quat {
+impl Field for Quat<f32> {
     fn show(&mut self, name: string, look: &Look, v: &mut any Visitor) = v.rotation(name, self, look)
 }
 

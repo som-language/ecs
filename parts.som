@@ -7,7 +7,7 @@ pub struct Name {
 }
 
 impl Name {
-    pub fn of(text: string) -> Name = Name { text }
+    pub fn of(text: string) -> Self = Self { text }
 }
 
 /// What an entity hangs from: set by `World::set_parent`, read by `parent_of`, `children` and `roots`.

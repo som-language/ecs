@@ -12,17 +12,17 @@ mod struct Kinds {
 }
 
 impl Kinds {
-    mod fn empty() -> Kinds = Kinds::with_slots(16)
+    mod fn empty() -> Self = Self::with_slots(16)
 
     /// `slots` empty slots, a power of two.
-    fn with_slots(slots: usize) -> Kinds {
+    fn with_slots(slots: usize) -> Self {
         let mut ids: List<u64> = List::with_capacity(slots)
         let mut columns: List<usize> = List::with_capacity(slots)
         for _ in 0..slots {
             ids.push(0)
             columns.push(0)
         }
-        Kinds { ids, columns, count: 0 }
+        Self { ids, columns, count: 0 }
     }
 
     /// The column of the type whose `type_id` is `id`, if it has one.
@@ -40,7 +40,7 @@ impl Kinds {
     /// The type whose `type_id` is `id` has the column `column`. It has none yet.
     mod fn add(&mut self, id: u64, column: usize) {
         if (.count + 1) * 2 > .ids.len {
-            let mut bigger = Kinds::with_slots(.ids.len * 2)
+            let mut bigger = Self::with_slots(.ids.len * 2)
             for i in 0..self.ids.len {
                 let there = .ids[i]
                 let at = *(.columns.get(i) else continue)

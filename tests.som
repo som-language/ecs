@@ -399,7 +399,7 @@ fn a_hidden_field_is_not_shown() {
     for line in &lines { assert(!line.contains(&"ticks"), "ticks") }
 }
 
-fn icon_of<T: Inspect>() -> string = T::icon()
+fn icon_of<T is Inspect>() -> string = T::icon()
 
 @test
 fn a_type_has_the_icon_above_it() {

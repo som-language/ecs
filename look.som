@@ -103,7 +103,7 @@ pub struct Look {
 
 impl Look {
     /// A field with nothing said of it.
-    pub fn plain() -> Look = Look {
+    pub fn plain() -> Self = Self {
         min: none
         max: none
         slider: false
@@ -125,8 +125,8 @@ impl Look {
         suffix: Suffix?
         tooltip: Tooltip?
         readonly: Readonly?
-    ) -> Look {
-        let mut look = Look::plain()
+    ) -> Self {
+        let mut look = Self::plain()
         if min { look.min = min.value }
         if max { look.max = max.value }
         if range {
@@ -147,7 +147,7 @@ impl Look {
     }
 
     /// This look with the field's `@Label` and `@Group`, where it has them.
-    pub fn named(self, label: Label?, group: Group?) -> Look {
+    pub fn named(self, label: Label?, group: Group?) -> Self {
         let mut look = self
         if label { look.label = Share::share(&label.text) }
         if group { look.group = Share::share(&group.name) }

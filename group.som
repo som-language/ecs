@@ -13,7 +13,7 @@ mod struct Grouping {
 impl World {
     /// Keeps the entities that have an `A` and a `B` together at the front of both columns, so `query_both<A, B>` and `query_mut_with<A, B>` (or with `B` and `A`) go through them as quickly as
     /// through a list of both. Each of `A` and `B` can be in one group: fails if one already is, or if they're the same type. Adding or taking away an `A` or a `B` costs a little more, a swap in each.
-    pub fn group<A: Inspect, B: Inspect>(&mut self) -> ! {
+    pub fn group<A is Inspect, B is Inspect>(&mut self) -> ! {
         let a_id = mem::type_id<A>()
         let b_id = mem::type_id<B>()
         if a_id == b_id { fail "`{mem::type_name<A>()}` can't be grouped with itself" }
@@ -69,7 +69,7 @@ impl World {
     }
 
     /// How many entities have both an `A` and a `B`, if the two are grouped (in either order): they're the first that many of both columns.
-    mod fn grouped<A: Inspect, B: Inspect>(&self) -> usize? {
+    mod fn grouped<A is Inspect, B is Inspect>(&self) -> usize? {
         return none if .groups.len == 0
         let a = .kinds.find(mem::type_id<A>())?
         let b = .kinds.find(mem::type_id<B>())?

@@ -14,9 +14,9 @@ pub struct Events<T> {
     first: u64
 }
 
-impl<T> Events<T> {
+impl Events {
     /// No events.
-    pub fn empty() -> Events<T> = Events { old: List::empty(), new: List::empty(), first: 0 }
+    pub fn empty() -> Self = Events { old: List::empty(), new: List::empty(), first: 0 }
 
     /// Sends `value`: it is the last event so far.
     pub fn send(&mut self, value: T) = .new.push(value)
@@ -58,7 +58,7 @@ pub struct Read<T> {
     next: u64
 }
 
-impl<T> Iterator for Read<T> {
+impl Iterator for Read {
     type Item = &T
 
     fn next(&mut self) -> &T? {
@@ -78,7 +78,7 @@ mod trait Bus {
     pub fn end_frame(&mut self)
 }
 
-impl<T> Bus for Events<T> {
+impl Bus for Events {
     fn name(&self) -> string = mem::type_name<T>()
     fn kept(&self) -> usize = .old.len + .new.len
     fn end_frame(&mut self) = .update()

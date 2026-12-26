@@ -45,7 +45,7 @@ pub struct Entity {
 
 impl Entity {
     /// No entity at all: not alive in any world.
-    pub fn nobody() -> Entity = Entity { index: 4294967295, generation: 0 }
+    pub fn nobody() -> Self = Self { index: 4294967295, generation: 0 }
 
     /// Whether this is `Entity::nobody()`.
     pub prop is_nobody: bool = .index == 4294967295
@@ -73,7 +73,7 @@ pub struct World {
 
 impl World {
     /// A world with nothing in it.
-    pub fn new() -> World = World {
+    pub fn new() -> Self = Self {
         generations: List::empty()
         alive: List::empty()
         free: List::empty()
@@ -153,7 +153,7 @@ impl World {
     }
 
     /// Gives `e` the component `value`, in place of one of its type that it had. Does nothing if `e` isn't alive.
-    pub fn add<T: Inspect>(&mut self, e: Entity, value: T) {
+    pub fn add<T is Inspect>(&mut self, e: Entity, value: T) {
         return if !.alive(e)
         .clock += 1
         let stamp = .clock
@@ -166,21 +166,21 @@ impl World {
     }
 
     /// The column of type `T`, if one was made.
-    mod fn column<T: Inspect>(&self) -> &Column<T>? {
+    mod fn column<T is Inspect>(&self) -> &Column<T>? {
         let at = .kinds.find(mem::type_id<T>())?
         let storage = .columns.get(at)?
         storage as ? &Column<T>
     }
 
     /// The column of type `T`, to change, if one was made.
-    mod fn column_mut<T: Inspect>(&mut self) -> &mut Column<T>? {
+    mod fn column_mut<T is Inspect>(&mut self) -> &mut Column<T>? {
         let at = .kinds.find(mem::type_id<T>())?
         let storage = .columns.get_mut(at)?
         storage as ? &mut Column<T>
     }
 
     /// The column of type `T`, to change, made if there was none: none only if the column at its place isn't one of `T` (which can't be).
-    fn column_made<T: Inspect>(&mut self) -> &mut Column<T>? {
+    fn column_made<T is Inspect>(&mut self) -> &mut Column<T>? {
         let id = mem::type_id<T>()
         let found = .kinds.find(id)
         let at = if found { found } else {
@@ -200,13 +200,13 @@ impl World {
     }
 
     /// `e`'s component of type `T`, if it has one.
-    pub fn get<T: Inspect>(&self, e: Entity) -> &T? {
+    pub fn get<T is Inspect>(&self, e: Entity) -> &T? {
         let column = self.column<T>()?
         column.get(e)
     }
 
     /// `e`'s component of type `T`, to change, if it has one. Asking for it counts as writing it (`changed`), whether it is changed or not: `get` to only look.
-    pub fn get_mut<T: Inspect>(&mut self, e: Entity) -> &mut T? {
+    pub fn get_mut<T is Inspect>(&mut self, e: Entity) -> &mut T? {
         .clock += 1
         let stamp = .clock
         let column = self.column_mut<T>()?
@@ -214,13 +214,13 @@ impl World {
     }
 
     /// Whether `e` has a component of type `T`.
-    pub fn has<T: Inspect>(&self, e: Entity) -> bool {
+    pub fn has<T is Inspect>(&self, e: Entity) -> bool {
         let found = self.get<T>(e)
         found != none
     }
 
     /// Takes `e`'s component of type `T` away, and gives it back if it had one. A system asking `removed` hears of it.
-    pub fn remove<T: Inspect>(&mut self, e: Entity) -> T? {
+    pub fn remove<T is Inspect>(&mut self, e: Entity) -> T? {
         .clock += 1
         let stamp = .clock
         self.leave_groups_of<T>(e)
@@ -230,14 +230,14 @@ impl World {
 
     /// Lends out `e`'s component of type `T`, if it has one, to be given back with `put`: while it is out the world can be borrowed whole, for a system kept as a component that works on the rest of the world (a
     /// wardrobe that writes the characters' meshes). It isn't taken away (`removed`), and back it is as new as it was (`added`); `e` doesn't have it while it is out.
-    pub fn take<T: Inspect>(&mut self, e: Entity) -> T? {
+    pub fn take<T is Inspect>(&mut self, e: Entity) -> T? {
         self.leave_groups_of<T>(e)
         let column = self.column_mut<T>()?
         column.lend(e)
     }
 
     /// `e`'s component of type `T` is about to be taken away: the groups of `T` that have `e` at their front let it go.
-    fn leave_groups_of<T: Inspect>(&mut self, e: Entity) {
+    fn leave_groups_of<T is Inspect>(&mut self, e: Entity) {
         return if .groups.len == 0
         let at = .kinds.find(mem::type_id<T>()) else return
         .leave_groups(e, at)
@@ -245,10 +245,10 @@ impl World {
 
     /// Gives `e` back its component `value`, lent by `take`: written, as `add` writes it (`changed`), and not new. A value that wasn't lent is added. Does nothing if `e` isn't alive, as `add` doesn't: what was
     /// lent by an entity despawned since is dropped.
-    pub fn put<T: Inspect>(&mut self, e: Entity, value: T) = .add(e, value)
+    pub fn put<T is Inspect>(&mut self, e: Entity, value: T) = .add(e, value)
 
     /// The entities that have a component of type `T`, in the order they got it. A list of them as they are now: components can be added and taken away while a system goes through it.
-    pub fn with<T: Inspect>(&self) -> List<Entity> {
+    pub fn with<T is Inspect>(&self) -> List<Entity> {
         let id = mem::type_id<T>()
         let storage = .storage(id) else return List::empty()
         storage.entities()
@@ -259,14 +259,14 @@ impl World {
     pub fn clock(&self) -> u64 = .clock
 
     /// The entities whose component of type `T` was written after `since`, a clock `clock` gave: a new component is written, so a system asking from 0 sees all of them. They are "maybe changed": `get_mut` marks without knowing what is done with it.
-    pub fn changed<T: Inspect>(&self, since: u64) -> List<Entity> {
+    pub fn changed<T is Inspect>(&self, since: u64) -> List<Entity> {
         let id = mem::type_id<T>()
         let storage = .storage(id) else return List::empty()
         storage.changed(since)
     }
 
     /// The entities that got a component of type `T` after `since`, a clock `clock` gave, where they had none: not those whose component was only written again (`changed`), nor one lent and put back (`take`).
-    pub fn added<T: Inspect>(&self, since: u64) -> List<Entity> {
+    pub fn added<T is Inspect>(&self, since: u64) -> List<Entity> {
         let id = mem::type_id<T>()
         let storage = .storage(id) else return List::empty()
         storage.added(since)
@@ -274,21 +274,21 @@ impl World {
 
     /// The entities whose component of type `T` was taken away after `since`, by `remove` or as they were despawned, once for each time: what a system that keeps something of each (a garment's cloth) lets go of.
     /// One lent out (`take`) isn't taken away. An entity can be in it and have the component again, if it was given one since.
-    pub fn removed<T: Inspect>(&self, since: u64) -> List<Entity> {
+    pub fn removed<T is Inspect>(&self, since: u64) -> List<Entity> {
         let id = mem::type_id<T>()
         let storage = .storage(id) else return List::empty()
         storage.removed(since)
     }
 
     /// The entities that have a component of type `A` and one of type `B`, in the order they got the `A`.
-    pub fn with_both<A: Inspect, B: Inspect>(&self) -> List<Entity> {
+    pub fn with_both<A is Inspect, B is Inspect>(&self) -> List<Entity> {
         let mut out: List<Entity> = List::empty()
         for e in &self.with<A>() if self.has<B>(e) { out.push(e) }
         out
     }
 
     /// The first entity that has a component of type `T`, if there is one.
-    pub fn first<T: Inspect>(&self) -> Entity? {
+    pub fn first<T is Inspect>(&self) -> Entity? {
         let all = self.with<T>()
         let e = all.get(0)?
         *e

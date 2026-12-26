@@ -8,7 +8,7 @@ fn has_value<T>(optional: &(T?)) -> bool {
 }
 
 /// An optional: a switch, and in a group of its own the value when there is one.
-impl<T: Field + Default> Field for T? {
+impl Field for T? where T is Field + Default {
     fn show(&mut self, name: string, look: &Look, v: &mut any Visitor) {
         let present = has_value(&*self)
         let mut has = present
@@ -23,7 +23,7 @@ impl<T: Field + Default> Field for T? {
 }
 
 /// A list: how many there are, each in a group of its own, numbered from 0, and the two buttons.
-impl<T: Field + Default> Field for List<T> {
+impl<T is Field + Default> Field for List<T> {
     fn show(&mut self, name: string, look: &Look, v: &mut any Visitor) {
         v.begin(name, "")
         v.label("count", "{.len}", look)

@@ -53,8 +53,8 @@ mod struct Column<T> {
     lent_added: List<u64>
 }
 
-impl<T> Column<T> {
-    mod fn empty() -> Column<T> = Column {
+impl Column {
+    mod fn empty() -> Self = Column {
         sparse: List::empty()
         rows: List::empty()
         values: List::empty()
@@ -187,7 +187,7 @@ impl<T> Column<T> {
     }
 }
 
-impl<T: Inspect> Storage for Column<T> {
+impl Storage for Column where T is Inspect {
     fn name(&self) -> string = mem::type_name<T>()
 
     fn icon(&self) -> string = T::icon()
