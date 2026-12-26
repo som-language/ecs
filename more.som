@@ -23,7 +23,7 @@ impl Field for T? where T is Field + Default {
 }
 
 /// A list: how many there are, each in a group of its own, numbered from 0, and the two buttons.
-impl<T is Field + Default> Field for List<T> {
+impl Field for List where T is Field + Default {
     fn show(&mut self, name: string, look: &Look, v: &mut any Visitor) {
         v.begin(name, "")
         v.label("count", "{.len}", look)

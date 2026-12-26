@@ -116,7 +116,7 @@ impl Field for bool {
 }
 
 impl Field for string {
-    fn show(&mut self, name: string, look: &Look, v: &mut any Visitor) = v.text(name, self, look)
+    fn show(&mut self, name: Self, look: &Look, v: &mut any Visitor) = v.text(name, self, look)
 }
 
 impl Field for Vector<2, f32> {
