@@ -130,6 +130,6 @@ impl World {
         // Two columns of the one world, which can't be borrowed from it at once: `B`'s is held by a pointer, which is fine as it isn't `A`'s.
         let b = self.column<B>() else return QueryMutWith { a: none, b: none, index: 0, stamp, shared }
         let b = b as *Column<B>
-        QueryMutWith { a: self.column_mut<A>(), b: b.at(0), index: 0, stamp, shared }
+        QueryMutWith { a: self.column_mut<A>(), b: b.at(), index: 0, stamp, shared }
     }
 }
