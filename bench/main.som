@@ -44,7 +44,7 @@ struct Data { value: f32 }
 
 /// A line: `what` took `best` nanoseconds, and that over `COUNT` entities.
 fn report(what: string, best: u64) {
-    println("{what}: {best / 1000}.{best % 1000 / 100} us, {best / COUNT as u64} ns per entity")
+    io::println("{what}: {best / 1000}.{best % 1000 / 100} us, {best / COUNT as u64} ns per entity")
 }
 
 /// A world of `COUNT` entities that each have a place, a turn, a speed and a transform.
@@ -66,7 +66,7 @@ fn simple_insert() {
         let start = now()
         let world = movers()
         let took = now() - start
-        if world.count != COUNT { println("simple_insert made {world.count}") }
+        if world.count != COUNT { io::println("simple_insert made {world.count}") }
         if took < best { best = took }
     }
     report("simple_insert", best)
@@ -201,7 +201,7 @@ fn fragmented_iter() {
         let took = now() - start
         if took < best { best = took }
     }
-    println("fragmented_iter: {best / 1000}.{best % 1000 / 100} us, {best / 520} ns per entity")
+    io::println("fragmented_iter: {best / 1000}.{best % 1000 / 100} us, {best / 520} ns per entity")
 }
 
 fn add_remove() {
@@ -274,7 +274,7 @@ fn plain_insert() {
         let start = now()
         let movers = plain_movers()
         let took = now() - start
-        if movers.len != COUNT { println("plain_insert made {movers.len}") }
+        if movers.len != COUNT { io::println("plain_insert made {movers.len}") }
         if took < best { best = took }
     }
     report("  plain", best)
@@ -311,7 +311,7 @@ fn plain_fragmented_iter() {
         let took = now() - start
         if took < best { best = took }
     }
-    println("  plain: {best / 1000}.{best % 1000 / 100} us, {best / 520} ns per entity")
+    io::println("  plain: {best / 1000}.{best % 1000 / 100} us, {best / 520} ns per entity")
 }
 
 /// A thing that has an `A`, and a `B` some of the time.
@@ -512,7 +512,7 @@ fn despawn() {
 /// `movers`, with places and speeds grouped.
 fn grouped_movers() -> ecs::World {
     let mut world = ecs::World::new()
-    world.group<Position, Velocity>() else e => println("not grouped: {e}")
+    world.group<Position, Velocity>() else e => io::println("not grouped: {e}")
     for _ in 0..COUNT {
         let e = world.spawn()
         world.add(e, Transform { value: vec4(1.0, 0.0, 0.0, 0.0) })
@@ -561,7 +561,7 @@ fn grouped_both() {
 
 fn grouped_half() {
     let mut world = ecs::World::new()
-    world.group<Position, Velocity>() else e => println("not grouped: {e}")
+    world.group<Position, Velocity>() else e => io::println("not grouped: {e}")
     for i in 0..COUNT {
         let e = world.spawn()
         world.add(e, Position { value: vec3(1.0, 0.0, 0.0) })
@@ -580,7 +580,7 @@ fn grouped_half() {
 /// `add_remove`, with the `A` every entity has and the `B` given and taken away grouped: each add and each taking away moves the entity into the group and out.
 fn grouped_add_remove() {
     let mut world = ecs::World::new()
-    world.group<A, B>() else e => println("not grouped: {e}")
+    world.group<A, B>() else e => io::println("not grouped: {e}")
     let mut entities: List<ecs::Entity> = List::with_capacity(COUNT)
     for _ in 0..COUNT {
         let e = world.spawn()
@@ -599,7 +599,7 @@ fn grouped_add_remove() {
 }
 
 fn main() {
-    println("ecs bench, {COUNT} entities, fastest of {RUNS}; each with the same done without an ecs below it")
+    io::println("ecs bench, {COUNT} entities, fastest of {RUNS}; each with the same done without an ecs below it")
     simple_insert()
     plain_insert()
     simple_iter()
