@@ -103,13 +103,13 @@ fn a_component_is_added_read_changed_and_removed() {
     let e = world.spawn()
     world.add(e, Position { x: 1.0, y: 2.0 })
     assert(world.has<Position>(e) && !world.has<Health>(e), "has")
-    let p = world.get<Position>(e) else @fail "no position"
+    let p = world.get<Position>(e) else panic("no position")
     assert(p.x == 1.0 && p.y == 2.0, "read")
-    let m = world.get_mut<Position>(e) else @fail "no position"
+    let m = world.get_mut<Position>(e) else panic("no position")
     m.x = 5.0
-    let again = world.get<Position>(e) else @fail "no position"
+    let again = world.get<Position>(e) else panic("no position")
     assert(again.x == 5.0, "changed")
-    let taken = world.remove<Position>(e) else @fail "nothing taken"
+    let taken = world.remove<Position>(e) else panic("nothing taken")
     assert(taken.y == 2.0 && !world.has<Position>(e), "removed")
     assert(world.remove<Position>(e) == none, "nothing left to remove")
 }
@@ -120,7 +120,7 @@ fn adding_a_component_again_replaces_it() {
     let e = world.spawn()
     world.add(e, Health { hp: 3, alive: true })
     world.add(e, Health { hp: 9, alive: false })
-    let h = world.get<Health>(e) else @fail "no health"
+    let h = world.get<Health>(e) else panic("no health")
     assert(h.hp == 9 && !h.alive, "replaced")
     assert(world.with<Health>().len == 1, "still one")
 }
@@ -155,13 +155,13 @@ fn taking_one_away_leaves_the_others_where_they_were_found() {
     // Takes the first: the last moves into its place in the column, and each is still found by its own.
     world.remove<Health>(made[0])
     for i in 1..5 {
-        let h = world.get<Health>(made[i as usize]) else @fail "lost {i}"
+        let h = world.get<Health>(made[i as usize]) else panic("lost {i}")
         assert(h.hp == i, "{i} has {h.hp}")
     }
     assert(world.get<Health>(made[0]) == none && world.with<Health>().len == 4, "gone")
     // And the last one can go too.
     world.remove<Health>(made[4])
-    let h = world.get<Health>(made[3]) else @fail "lost 3"
+    let h = world.get<Health>(made[3]) else panic("lost 3")
     assert(h.hp == 3 && world.with<Health>().len == 3, "the rest")
 }
 
@@ -180,7 +180,7 @@ fn a_despawned_entity_is_gone_and_its_number_is_used_again_by_another() {
     world.add(b, Position { x: 7.0, y: 7.0 })
     assert(world.get<Position>(a) == none, "the old entity doesn't see the new one's component")
     world.add(a, Position { x: 9.0, y: 9.0 })
-    let p = world.get<Position>(b) else @fail "no position"
+    let p = world.get<Position>(b) else panic("no position")
     assert(p.x == 7.0, "and can't give it one")
 }
 
@@ -283,9 +283,9 @@ fn a_visitor_that_changes_what_it_is_shown_changes_the_component() {
     world.add(e, Health { hp: 5, alive: true })
     let mut changer: any Visitor = Changer {}
     world.inspect(e, &mut changer)
-    let p = world.get<Position>(e) else @fail "no position"
+    let p = world.get<Position>(e) else panic("no position")
     assert(p.x == 2.0 && p.y == 3.0, "floats +1: {p.x}, {p.y}")
-    let h = world.get<Health>(e) else @fail "no health"
+    let h = world.get<Health>(e) else panic("no health")
     assert(h.hp == 10 && !h.alive, "int doubled, flag turned: {h.hp}")
 }
 
@@ -617,7 +617,7 @@ fn picking_from_the_list_makes_that_variant_of_the_enum() {
     world.add(e, Mover { gait: Walk, grade: Low, speed: 1.0 })
     let mut visitor: any Visitor = Chooser { pick: 2, seen: List::empty() }
     world.inspect(e, &mut visitor)
-    let m = world.get<Mover>(e) else @fail "no mover"
+    let m = world.get<Mover>(e) else panic("no mover")
     assert(m.gait == Fly && m.grade == High, "the third of each")
     assert(m.speed == 1.0, "and nothing else is touched")
 }
@@ -691,10 +691,10 @@ fn switching_an_optional_on_gives_it_a_default_and_off_takes_it_away() {
     let e = world.spawn()
     world.add(e, Limits { cap: none, steps: List::empty() })
     edited(&mut world, e, true, "")
-    let on = world.get<Limits>(e) else @fail "no limits"
+    let on = world.get<Limits>(e) else panic("no limits")
     assert(on.cap != none, "on")
     edited(&mut world, e, true, "")
-    let off = world.get<Limits>(e) else @fail "no limits"
+    let off = world.get<Limits>(e) else panic("no limits")
     assert(off.cap == none, "off again")
 }
 
@@ -713,11 +713,11 @@ fn a_list_shows_its_elements_and_two_buttons_add_and_take_the_last_away() {
     )
     assert(has_line(&lines, "button add") && has_line(&lines, "button remove"), "both buttons")
     edited(&mut world, e, false, "add")
-    let added = world.get<Limits>(e) else @fail "no limits"
+    let added = world.get<Limits>(e) else panic("no limits")
     assert(added.steps.len == 3 && added.steps[2] == 0, "one more, a default")
     edited(&mut world, e, false, "remove")
     edited(&mut world, e, false, "remove")
-    let taken = world.get<Limits>(e) else @fail "no limits"
+    let taken = world.get<Limits>(e) else panic("no limits")
     assert(taken.steps.len == 1 && taken.steps[0] == 4, "two taken from the end")
     // None left: there is nothing to take away, so no button for it.
     edited(&mut world, e, false, "remove")
@@ -792,7 +792,7 @@ fn asking_for_a_component_to_change_counts_as_changing_it_and_asking_to_look_doe
     let seen = world.clock()
     let _looked = world.get<Health>(a)
     assert(world.changed<Health>(seen).len == 0, "looking changes nothing")
-    let written = world.get_mut<Health>(b) else @fail "no health"
+    let written = world.get_mut<Health>(b) else panic("no health")
     written.hp = 4
     let changed = world.changed<Health>(seen)
     assert(changed.len == 1, "one was changed")
@@ -846,7 +846,7 @@ fn a_component_is_added_once_and_written_again_is_only_changed() {
     let seen = world.clock()
     // Written again, by add and by get_mut: changed, not added.
     world.add(a, Health { hp: 4, alive: true })
-    let written = world.get_mut<Health>(a) else @fail "no health"
+    let written = world.get_mut<Health>(a) else panic("no health")
     written.hp = 5
     assert(world.added<Health>(seen).len == 0, "not new")
     assert(world.changed<Health>(seen).len == 1, "but changed")
@@ -892,14 +892,14 @@ fn a_component_lent_out_and_put_back_is_neither_removed_nor_added_but_is_written
     let a = world.spawn()
     world.add(a, Health { hp: 3, alive: true })
     let seen = world.clock()
-    let mut lent = world.take<Health>(a) else @fail "nothing lent"
+    let mut lent = world.take<Health>(a) else panic("nothing lent")
     assert(!world.has<Health>(a), "it doesn't have it while it is out")
     // The world can be used whole meanwhile.
     let other = world.spawn()
     world.add(other, Position { x: 1.0, y: 2.0 })
     lent.hp = 7
     world.put(a, lent)
-    let back = world.get<Health>(a) else @fail "not back"
+    let back = world.get<Health>(a) else panic("not back")
     assert(back.hp == 7, "back as it was changed")
     assert(world.removed<Health>(seen).len == 0, "not taken away")
     assert(world.added<Health>(seen).len == 0, "not new")
@@ -911,7 +911,7 @@ fn a_component_lent_by_an_entity_despawned_meanwhile_is_dropped_when_it_is_put_b
     let mut world = World::new()
     let a = world.spawn()
     world.add(a, Health { hp: 3, alive: true })
-    let lent = world.take<Health>(a) else @fail "nothing lent"
+    let lent = world.take<Health>(a) else panic("nothing lent")
     world.despawn(a)
     world.put(a, lent)
     assert(world.with<Health>().len == 0, "nobody has it")
@@ -981,7 +981,7 @@ fn a_query_of_two_gives_the_entities_that_have_both() {
         let got = &seen[i]
         assert(*want == *got, "in the order they got the first")
     }
-    let p = world.get<Position>(world.first<Position>() else @fail "none") else @fail "no position"
+    let p = world.get<Position>(world.first<Position>() else panic("none")) else panic("no position")
     assert(p.y == 0.0, "the one with only a position isn't changed")
 }
 
@@ -1004,7 +1004,7 @@ fn the_kinds_find_each_column_as_they_grow() {
     // Ids that share their low bits, so they're put after each other.
     for i in 1..200 { kinds.add(i as u64 * 1024, i as usize) }
     for i in 1..200 {
-        let found = kinds.find(i as u64 * 1024) else @fail "not found"
+        let found = kinds.find(i as u64 * 1024) else panic("not found")
         assert(found == i as usize, "its own column")
     }
     assert(kinds.find(7) == none, "one never added isn't found")
@@ -1047,24 +1047,24 @@ fn a_group_gives_a_query_of_its_two_the_entities_that_have_both() {
         let e = world.spawn()
         world.add(e, Health { hp: 100 + n, alive: true })
     }
-    world.group<Position, Health>() else @fail "not grouped"
+    world.group<Position, Health>() else panic("not grouped")
     assert(pairs_hold(&world), "the ones there before")
     for n in 10..20 { kept.push(numbered(&mut world, n, n % 2 == 0)) }
     assert(pairs_hold(&world), "added since")
-    let some = *(kept.get(4) else @fail "none")
+    let some = *(kept.get(4) else panic("none"))
     let _gone = world.remove<Health>(some)
-    let other = *(kept.get(12) else @fail "none")
+    let other = *(kept.get(12) else panic("none"))
     let _gone_too = world.remove<Position>(other)
     assert(pairs_hold(&world), "taken away")
-    let third = *(kept.get(14) else @fail "none")
+    let third = *(kept.get(14) else panic("none"))
     world.despawn(third)
     assert(pairs_hold(&world), "despawned")
-    let lent_from = *(kept.get(16) else @fail "none")
-    let lent = world.take<Health>(lent_from) else @fail "nothing lent"
+    let lent_from = *(kept.get(16) else panic("none"))
+    let lent = world.take<Health>(lent_from) else panic("nothing lent")
     assert(pairs_hold(&world), "lent")
     world.put(lent_from, lent)
     assert(pairs_hold(&world), "put back")
-    let healed = *(kept.get(4) else @fail "none")
+    let healed = *(kept.get(4) else panic("none"))
     world.add(healed, Health { hp: 4, alive: true })
     assert(pairs_hold(&world), "given one again")
 }
@@ -1073,7 +1073,7 @@ fn a_group_gives_a_query_of_its_two_the_entities_that_have_both() {
 fn a_grouped_query_to_change_changes_each_and_counts_it_written() {
     let mut world = World::new()
     for n in 0..8 { let _e = numbered(&mut world, n, n % 2 == 0) }
-    world.group<Health, Position>() else @fail "not grouped"
+    world.group<Health, Position>() else panic("not grouped")
     let seen = world.clock()
     let mut changed = 0
     for (_e, p, h) in world.query_mut_with<Position, Health>() {
@@ -1088,19 +1088,19 @@ fn a_grouped_query_to_change_changes_each_and_counts_it_written() {
 @test
 fn a_type_is_in_one_group() {
     let mut world = World::new()
-    world.group<Position, Health>() else @fail "the first is grouped"
+    world.group<Position, Health>() else panic("the first is grouped")
     let _again = world.group<Health, Name>() else e => {
         assert("{e}".contains(&"in a group already"), "says why")
         return
     }
-    @fail "grouped twice"
+    panic("grouped twice")
 }
 
 @test
 fn a_type_is_not_grouped_with_itself() {
     let mut world = World::new()
     let _same = world.group<Position, Position>() else return
-    @fail "grouped with itself"
+    panic("grouped with itself")
 }
 
 struct Hit {
@@ -1145,10 +1145,10 @@ fn events_of_different_types_are_kept_apart() {
     let e = world.spawn()
     world.send(Hit { target: e, amount: 1 })
     world.send(Message { id: 9 })
-    let hits = world.events<Hit>() else @fail "no hits"
-    let messages = world.events<Message>() else @fail "no messages"
+    let hits = world.events<Hit>() else panic("no hits")
+    let messages = world.events<Message>() else panic("no messages")
     assert(hits.total() == 1 && messages.total() == 1, "one each")
-    let first = messages.at(0) else @fail "no message"
+    let first = messages.at(0) else panic("no message")
     assert(first.id == 9, "the message")
 }
 
@@ -1196,13 +1196,13 @@ fn a_system_changes_the_world_from_what_it_read() {
     world.send(Hit { target, amount: 4 })
     world.send(Hit { target, amount: 3 })
     let mut hits: List<(Entity, i32)> = List::empty()
-    let events = world.events_since<Hit>(0) else @fail "no hits"
+    let events = world.events_since<Hit>(0) else panic("no hits")
     for hit in events { hits.push((hit.target, hit.amount)) }
     for (who, amount) in &hits {
         let health = world.get_mut<Health>(who) else continue
         health.hp -= amount
     }
-    let health = world.get<Health>(target) else @fail "no health"
+    let health = world.get<Health>(target) else panic("no health")
     assert(health.hp == 3, "10 - 4 - 3")
 }
 
