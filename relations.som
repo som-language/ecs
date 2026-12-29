@@ -26,7 +26,7 @@ pub enum Gone {
 /// ```
 pub trait Relation {
     /// What becomes of the one it's of when its target is despawned.
-    pub fn when_gone() -> Gone = Gone::LetsGo
+    pub fn when_gone() -> Gone = LetsGo
 }
 
 /// Who has one type of relation to whom.
@@ -54,9 +54,9 @@ impl Links {
         .unlink(e)
         while .targets.len <= e.index { .targets.push(Entity::nobody()) }
         while .sources.len <= to.index { .sources.push(List::empty()) }
-        let target = .targets.get_mut(e.index) else return
+        let target = &mut .targets[e.index]
         *target = to
-        let all = .sources.get_mut(to.index) else return
+        let all = &mut .sources[to.index]
         all.push(e)
     }
 
@@ -134,7 +134,7 @@ impl World {
             links.unlink(e)
             let (all, gone, column) = (links.let_go(e), links.gone, links.column)
             continue if all.len == 0
-            if gone == Gone::GoesToo {
+            if gone == GoesToo {
                 for one in &all { .despawn(one) }
                 continue
             }
@@ -150,7 +150,7 @@ impl World {
 
     /// Whom `e`'s component in column `column` is to, if that's a relation.
     mod fn target_in(&self, column: usize, e: Entity) -> Entity? {
-        for links in &.relations { if links.column == column { return links.target(e) } }
+        for links in &.relations if links.column == column { return links.target(e) }
         none
     }
 }

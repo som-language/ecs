@@ -15,5 +15,5 @@ impl Name {
 pub struct Parent {}
 
 impl Relation for Parent {
-    fn when_gone() -> Gone = Gone::GoesToo
+    fn when_gone() -> Gone = GoesToo
 }

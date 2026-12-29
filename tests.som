@@ -1232,7 +1232,7 @@ impl Relation for Hunts {}
 struct MemberOf {}
 
 impl Relation for MemberOf {
-    fn when_gone() -> Gone = Gone::GoesToo
+    fn when_gone() -> Gone = GoesToo
 }
 
 @test
@@ -1347,7 +1347,7 @@ fn a_grouped_relation_that_goes_keeps_its_group_whole() {
     let deer = world.spawn()
     let wolves = [world.spawn(), world.spawn(), world.spawn(), world.spawn()]
     for wolf, i in wolves {
-        world.add(wolf, Health { hp: i as i32, alive: true })
+        world.add(wolf, Health { hp: i, alive: true })
         world.relate(wolf, if i == 3 { wolves[0] } else { deer }, Hunts { since: 1.0 })
     }
     world.despawn(deer)
