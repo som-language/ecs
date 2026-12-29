@@ -10,8 +10,10 @@ impl Name {
     pub fn of(text: string) -> Self = Self { text }
 }
 
-/// What an entity hangs from: set by `World::set_parent`, read by `parent_of`, `children` and `roots`.
+/// The relation of an entity to what it hangs from, and goes with: set by `World::set_parent`, read by `parent_of`, `children` and `roots`.
 @Inspect
-pub struct Parent {
-    pub entity: Entity
+pub struct Parent {}
+
+impl Relation for Parent {
+    fn when_gone() -> Gone = Gone::GoesToo
 }

@@ -1,6 +1,6 @@
 # ecs
 
-An entity component system: entities with components in columns, queries, groups and events.
+An entity component system: entities with components in columns, queries, groups, relations and events.
 
 A package for [som](https://github.com/Somfic/som). Name it in your `@package.som`:
 

@@ -1220,3 +1220,141 @@ fn clearing_forgets_everything_but_keeps_the_numbers() {
     for hit in events.read(1) { sum += hit.amount }
     assert(sum == 2, "only the new one")
 }
+
+/// Who hunts whom, and how long since it saw that.
+@Inspect
+struct Hunts { since: f32 }
+
+impl Relation for Hunts {}
+
+/// Which herd one is of: without that there's none of it.
+@Inspect
+struct MemberOf {}
+
+impl Relation for MemberOf {
+    fn when_gone() -> Gone = Gone::GoesToo
+}
+
+@test
+fn a_relation_is_found_from_both_sides_and_is_a_component() {
+    let mut world = World::new()
+    let (deer, hare, first, second) = (world.spawn(), world.spawn(), world.spawn(), world.spawn())
+    assert(world.target<Hunts>(first) == none && world.sources<Hunts>(deer).len == 0, "none yet")
+    world.relate(first, deer, Hunts { since: 1.0 })
+    world.relate(second, deer, Hunts { since: 2.0 })
+    assert(world.target<Hunts>(first) == deer, "whom it hunts")
+    let all = world.sources<Hunts>(deer)
+    assert(all.len == 2 && all[0] == first && all[1] == second, "who hunt it, in order")
+    assert(world.with<Hunts>().len == 2 && world.has<Hunts>(first) && !world.has<Hunts>(deer), "a component of theirs")
+    let hunts = world.get_mut<Hunts>(second) else panic("no relation")
+    hunts.since = 5.0
+    assert(world.target<Hunts>(second) == deer, "what's in it changes, and not whom it's to")
+    // One at a time: another in its place.
+    world.relate(first, hare, Hunts { since: 0.0 })
+    assert(world.target<Hunts>(first) == hare && world.sources<Hunts>(hare).len == 1, "the hare")
+    let left = world.sources<Hunts>(deer)
+    assert(left.len == 1 && left[0] == second, "and no longer the deer")
+    // Types are each their own.
+    world.relate(first, second, MemberOf {})
+    assert(world.target<MemberOf>(first) == second && world.target<Hunts>(first) == hare, "one of each type")
+}
+
+@test
+fn a_relation_is_taken_away_by_unrelate_and_by_remove() {
+    let mut world = World::new()
+    let (deer, first, second, third) = (world.spawn(), world.spawn(), world.spawn(), world.spawn())
+    for one in [first, second, third] { world.relate(one, deer, Hunts { since: 1.0 }) }
+    let was = world.unrelate<Hunts>(first) else panic("it had one")
+    assert(was.since == 1.0 && world.target<Hunts>(first) == none && !world.has<Hunts>(first), "gone")
+    // Those left stay in order.
+    let left = world.sources<Hunts>(deer)
+    assert(left.len == 2 && left[0] == second && left[1] == third, "{left.len} left")
+    let _gone = world.remove<Hunts>(second)
+    assert(world.target<Hunts>(second) == none && world.sources<Hunts>(deer).len == 1, "remove does the same")
+    assert(world.unrelate<Hunts>(first) == none, "it had none any more")
+}
+
+@test
+fn whom_a_relation_is_to_going_takes_it_away_or_who_has_it_along() {
+    let mut world = World::new()
+    let (herd, deer, wolf) = (world.spawn(), world.spawn(), world.spawn())
+    world.relate(deer, herd, MemberOf {})
+    world.relate(wolf, deer, Hunts { since: 1.0 })
+    let seen = world.clock()
+    world.despawn(herd)
+    assert(!world.alive(deer), "the deer goes with its herd")
+    assert(
+        world.alive(wolf) && world.target<Hunts>(wolf) == none && !world.has<Hunts>(wolf)
+        "and the wolf hunts nobody"
+    )
+    assert(world.removed<Hunts>(seen).len == 1, "which a system hears of")
+    // The next to have the deer's number isn't hunted.
+    let next = world.spawn()
+    let another = world.spawn()
+    assert(world.sources<Hunts>(next).len == 0 && world.sources<Hunts>(another).len == 0, "nobody hunts those")
+    assert(world.sources<Hunts>(deer).len == 0 && world.target<MemberOf>(deer) == none, "nor what's gone")
+}
+
+@test
+fn who_has_a_relation_going_leaves_nobody_behind() {
+    let mut world = World::new()
+    let (deer, wolf) = (world.spawn(), world.spawn())
+    world.relate(wolf, deer, Hunts { since: 1.0 })
+    world.despawn(wolf)
+    assert(world.alive(deer) && world.sources<Hunts>(deer).len == 0, "nobody hunts it")
+    let next = world.spawn()
+    assert(world.target<Hunts>(next) == none, "who has its number now hunts nobody")
+}
+
+@test
+fn two_that_go_with_each_other_both_go_once() {
+    let mut world = World::new()
+    let (one, other) = (world.spawn(), world.spawn())
+    world.relate(one, other, MemberOf {})
+    world.relate(other, one, MemberOf {})
+    world.despawn(one)
+    assert(!world.alive(one) && !world.alive(other) && world.count == 0, "both")
+    let (a, b, c) = (world.spawn(), world.spawn(), world.spawn())
+    assert(a != b && b != c && a != c && world.count == 3, "no number is given twice")
+}
+
+@test
+fn nobody_is_related_to_itself_or_to_what_is_gone() {
+    let mut world = World::new()
+    let (deer, wolf) = (world.spawn(), world.spawn())
+    world.relate(wolf, wolf, Hunts { since: 1.0 })
+    assert(world.target<Hunts>(wolf) == none && !world.has<Hunts>(wolf), "not to itself")
+    world.despawn(deer)
+    world.relate(wolf, deer, Hunts { since: 1.0 })
+    world.relate(deer, wolf, Hunts { since: 1.0 })
+    assert(world.target<Hunts>(wolf) == none && world.sources<Hunts>(wolf).len == 0, "nor to or from what's gone")
+}
+
+@test
+fn a_relation_lent_out_and_put_back_is_to_the_same_one() {
+    let mut world = World::new()
+    let (deer, wolf) = (world.spawn(), world.spawn())
+    world.relate(wolf, deer, Hunts { since: 1.0 })
+    let lent = world.take<Hunts>(wolf) else panic("nothing lent")
+    world.put(wolf, lent)
+    assert(world.target<Hunts>(wolf) == deer && world.sources<Hunts>(deer).len == 1, "still the deer")
+}
+
+@test
+fn a_grouped_relation_that_goes_keeps_its_group_whole() {
+    let mut world = World::new()
+    world.group<Hunts, Health>() else e => panic("{e}")
+    let deer = world.spawn()
+    let wolves = [world.spawn(), world.spawn(), world.spawn(), world.spawn()]
+    for wolf, i in wolves {
+        world.add(wolf, Health { hp: i as i32, alive: true })
+        world.relate(wolf, if i == 3 { wolves[0] } else { deer }, Hunts { since: 1.0 })
+    }
+    world.despawn(deer)
+    let mut seen = 0
+    for (e, _hunts, health) in world.query_both<Hunts, Health>() {
+        assert(e == wolves[3] && health.hp == 3, "only who hunts another")
+        seen += 1
+    }
+    assert(seen == 1, "{seen}")
+}

@@ -1,0 +1,156 @@
+// Relations: how one entity is to another, such as who hangs from whom, who hunts whom and who is of which herd. A relation is a component of the one it's of (its source), so it has data of its own and is
+// found, counted as changed and looked into as any other; whom it's to (its target) the world keeps beside it, both ways round, so that nothing points at an entity that's gone.
+
+use som::mem
+
+/// What becomes of one that has a relation to an entity that's despawned.
+@Copy @Eq
+pub enum Gone {
+    /// It only loses the relation, as if it was taken away (`World::unrelate`): a wolf whose deer is gone.
+    LetsGo
+    /// It's despawned as well: what hangs from a thing goes with that.
+    GoesToo
+}
+
+/// A component that's a relation to another entity, given by `World::relate`. An entity has at most one target for each type of it, and any number can have the same one.
+///
+/// ```
+/// @Inspect
+/// struct Holds { spot: u32 }
+///
+/// impl ecs::Relation for Holds {}
+///
+/// world.relate(wolf, deer, Holds { spot: 2 })
+/// world.target<Holds>(wolf)   // the deer
+/// world.sources<Holds>(deer)  // all that hang on to it
+/// ```
+pub trait Relation {
+    /// What becomes of the one it's of when its target is despawned.
+    pub fn when_gone() -> Gone = Gone::LetsGo
+}
+
+/// Who has one type of relation to whom.
+mod struct Links {
+    /// Which of the world's columns has its components.
+    column: usize
+    gone: Gone
+    /// Whom each entity has it to, by its number: nobody for one that doesn't.
+    targets: List<Entity>
+    /// Who have it to each entity, by its number, in the order they were related.
+    sources: List<List<Entity>>
+}
+
+impl Links {
+    fn target(&self, e: Entity) -> Entity? {
+        let to = *(.targets.get(e.index)?)
+        return none if to.is_nobody
+        to
+    }
+
+    /// `e` has it to `to` from now on, last of those that do, or in its place if it did already.
+    fn link(&mut self, e: Entity, to: Entity) {
+        let now = .target(e)
+        if now { return if now == to }
+        .unlink(e)
+        while .targets.len <= e.index { .targets.push(Entity::nobody()) }
+        while .sources.len <= to.index { .sources.push(List::empty()) }
+        let target = .targets.get_mut(e.index) else return
+        *target = to
+        let all = .sources.get_mut(to.index) else return
+        all.push(e)
+    }
+
+    /// `e` has it to nobody from now on.
+    fn unlink(&mut self, e: Entity) {
+        let to = .target(e) else return
+        let target = .targets.get_mut(e.index) else return
+        *target = Entity::nobody()
+        let all = .sources.get_mut(to.index) else return
+        all.retain(one => *one != e)
+    }
+
+    /// All that have it to `e`, who have it to nobody from now on.
+    fn let_go(&mut self, e: Entity) -> List<Entity> {
+        let mut out: List<Entity> = List::empty()
+        let all = .sources.get_mut(e.index) else return out
+        mem::swap(all, &mut out)
+        for one in &out {
+            let target = .targets.get_mut(one.index) else continue
+            *target = Entity::nobody()
+        }
+        out
+    }
+}
+
+impl World {
+    /// `e` has the relation `value` to `to` from now on, in place of the one of its type it had. Does nothing if either isn't alive, or if they're the same.
+    pub fn relate<R is Inspect + Relation>(&mut self, e: Entity, to: Entity, value: R) {
+        return if e == to || !.alive(e) || !.alive(to)
+        .add(e, value)
+        let id = mem::type_id<R>()
+        let column = .kinds.find(id) else return
+        let found = .relation_kinds.find(id)
+        let at = if found { found } else {
+            .relations.push(Links { column, gone: R::when_gone(), targets: List::empty(), sources: List::empty() })
+            .relation_kinds.add(id, .relations.len - 1)
+            .relations.len - 1
+        }
+        let links = .relations.get_mut(at) else return
+        links.link(e, to)
+    }
+
+    /// Takes `e`'s relation of type `R` away, and gives back what it was, if it had one: the same as `remove`.
+    pub fn unrelate<R is Inspect + Relation>(&mut self, e: Entity) -> R? = self.remove<R>(e)
+
+    /// Whom `e` has a relation of type `R` to, if it has one.
+    pub fn target<R is Inspect + Relation>(&self, e: Entity) -> Entity? {
+        return none if !.alive(e)
+        let links = .relations.get(.relation_kinds.find(mem::type_id<R>())?)?
+        links.target(e)
+    }
+
+    /// Who have a relation of type `R` to `e`, in the order they were related. A list of them as they are now: they can be related and despawned while a system goes through it.
+    pub fn sources<R is Inspect + Relation>(&self, e: Entity) -> List<Entity> {
+        let mut out: List<Entity> = List::empty()
+        return out if !.alive(e)
+        let at = .relation_kinds.find(mem::type_id<R>()) else return out
+        let links = .relations.get(at) else return out
+        let all = links.sources.get(e.index) else return out
+        for one in all { out.push(one) }
+        out
+    }
+
+    /// `e`'s component of the type whose `type_id` is `id` is taken away: if that's a relation, it's to nobody any more.
+    mod fn unlink(&mut self, e: Entity, id: u64) {
+        let at = .relation_kinds.find(id) else return
+        let links = .relations.get_mut(at) else return
+        links.unlink(e)
+    }
+
+    /// `e` is about to go: those with a relation to it go too, or lose that, and it has none to others.
+    mod fn leaves_relations(&mut self, e: Entity) {
+        for i in 0..self.relations.len {
+            let links = .relations.get_mut(i) else continue
+            links.unlink(e)
+            let (all, gone, column) = (links.let_go(e), links.gone, links.column)
+            continue if all.len == 0
+            if gone == Gone::GoesToo {
+                for one in &all { .despawn(one) }
+                continue
+            }
+            .clock += 1
+            let stamp = .clock
+            for one in &all {
+                if .groups.len > 0 { .leave_groups(one, column) }
+                let storage = .columns.get_mut(column) else continue
+                storage.remove(one, stamp)
+            }
+        }
+    }
+
+    /// Whom `e`'s component in column `column` is to, if that's a relation.
+    mod fn target_in(&self, column: usize, e: Entity) -> Entity? {
+        for links in &.relations { if links.column == column { return links.target(e) } }
+        none
+    }
+}

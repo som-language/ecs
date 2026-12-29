@@ -30,7 +30,9 @@
 //! - **Lending**: `take<T>(e)` lends a component out and `put` gives it back, neither taken away nor new, so a system kept as a component can work on the rest of the world while it holds itself.
 //! - **Events**: `send(value)` says something happened, and any system reads it with `events_since<T>(cursor)`, keeping `events_now<T>()` as its cursor, as it keeps `clock` for `changed`. The world doesn't know who sends or reads; the type
 //!   of the event is the contract between systems. Call `update_events` once a frame, at its end: events are kept for that frame and the next.
-//! - **A hierarchy** is a `Parent` component: `set_parent`, `parent_of`, `children`, `roots`. Despawning an entity despawns what hangs from it.
+//! - **Relations** are components that are to another entity (`Relation`): `relate(wolf, deer, Hunts {})`, whom that's to with `target<Hunts>(wolf)`, and who hunt one with `sources<Hunts>(deer)`. When the
+//!   target is despawned they're taken away, or those that have them go too (`when_gone`), so none is to an entity that's gone.
+//! - **A hierarchy** is the relation `Parent`: `set_parent`, `parent_of`, `children`, `roots`. Despawning an entity despawns what hangs from it.
 //! - **Looking in**: every component is `Inspect`, which shows a value's fields to a `Visitor` (`inspect.som`); a user interface, a saver or a printer is one, and `World::inspect`
 //!   shows an entity's components to it without knowing their types. `Name` is what an entity is called.
 
@@ -69,6 +71,9 @@ pub struct World {
     /// The events of each type sent (`send`), and which of them is each type's, by its `type_id`.
     buses: List<any Bus>
     bus_kinds: Kinds
+    /// Who has each type of relation to whom (`relate`), and which of them is each type's, by its `type_id`.
+    relations: List<Links>
+    relation_kinds: Kinds
 }
 
 impl World {
@@ -83,6 +88,8 @@ impl World {
         clock: 0
         buses: List::empty()
         bus_kinds: Kinds::empty()
+        relations: List::empty()
+        relation_kinds: Kinds::empty()
     }
 
     /// A new entity, with no components.
@@ -131,11 +138,12 @@ impl World {
         out
     }
 
-    /// Removes `e`, everything it has, and what hangs from it (its children, theirs, and so on). Entities that were already gone are left be.
+    /// Removes `e`, everything it has, and what goes with it (`Relation::when_gone`): its children, theirs, and so on. Other relations to it are taken away. Entities that were already gone are left be.
     pub fn despawn(&mut self, e: Entity) {
         return if !.alive(e)
-        let below = .children(e)
-        for child in &below { .despawn(child) }
+        .leaves_relations(e)
+        // Two that go with each other: it went with the other already.
+        return if !.alive(e)
         // Each of its components is taken away (`removed`), all at one count of the clock.
         .clock += 1
         let stamp = .clock
@@ -224,6 +232,7 @@ impl World {
         .clock += 1
         let stamp = .clock
         self.leave_groups_of<T>(e)
+        if .has<T>(e) { .unlink(e, mem::type_id<T>()) }
         let column = self.column_mut<T>()?
         column.take_away(e, stamp)
     }
@@ -320,9 +329,12 @@ impl World {
     /// Shows each of `e`'s components to `visitor`, one group each (`begin` with its type's name, its fields, `end`). The way something that doesn't know the types looks into an entity.
     pub fn inspect(&mut self, e: Entity, visitor: &mut any Visitor) {
         for i in 0..self.columns.len {
+            let mut to = .target_in(i, e)
             let column = &mut .columns[i]
             if column.has(e) {
                 visitor.begin(column.name(), column.icon())
+                // Whom it's to, if it's a relation.
+                if to { to.show("entity", &Look::plain(), visitor) }
                 // What the visitor changed of an earlier component isn't this one's.
                 let _before = visitor.edited()
                 column.inspect(e, visitor)
@@ -337,30 +349,20 @@ impl World {
 
     // The hierarchy.
 
-    /// Hangs `child` from `parent`, or from nothing if `parent` is `Entity::nobody()`.
+    /// Hangs `child` from `parent`, or from nothing if `parent` is `Entity::nobody()`: `Parent` is a relation (`relate`).
     pub fn set_parent(&mut self, child: Entity, parent: Entity) {
         if parent.is_nobody {
             let _gone = self.remove<Parent>(child)
         } else {
-            .add(child, Parent { entity: parent })
+            .relate(child, parent, Parent {})
         }
     }
 
     /// What `e` hangs from, if it does.
-    pub fn parent_of(&self, e: Entity) -> Entity? {
-        let p = self.get<Parent>(e)?
-        p.entity
-    }
+    pub fn parent_of(&self, e: Entity) -> Entity? = self.target<Parent>(e)
 
     /// What hangs directly from `e`, in the order they were hung.
-    pub fn children(&self, e: Entity) -> List<Entity> {
-        let mut out: List<Entity> = List::empty()
-        for child in &self.with<Parent>() {
-            let p = self.get<Parent>(child) else continue
-            if p.entity == e { out.push(child) }
-        }
-        out
-    }
+    pub fn children(&self, e: Entity) -> List<Entity> = self.sources<Parent>(e)
 
     /// The entities that hang from nothing: where a tree of them starts.
     pub fn roots(&self) -> List<Entity> {
